@@ -165,13 +165,21 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 			return 0
 		fi
 		if ((age < days)); then
-			echo "brew cooldown: $1 changed $age day(s) ago, under the ${days}-day cooldown (r-ciso94); set BREW_COOLDOWN_DAYS=0 to override" >&2
-			return 1
+			# Default path always works (r-cto-dev136): warn and install, because brew
+			# has no older version to fall back to. STRICT refuses instead.
+			case "$(printf '%s' "${BREW_COOLDOWN_STRICT:-0}" | tr '[:upper:]' '[:lower:]')" in
+			1 | true | yes | on)
+				echo "brew cooldown: $1 changed $age day(s) ago, under the ${days}-day cooldown (r-ciso94); refusing (BREW_COOLDOWN_STRICT); set BREW_COOLDOWN_DAYS=0 to override" >&2
+				return 1
+				;;
+			esac
+			echo "brew cooldown: WARNING $1 changed $age day(s) ago, under the ${days}-day cooldown (r-ciso94); installing anyway, set BREW_COOLDOWN_STRICT=1 to refuse" >&2
 		fi
 	}
 
 	# Mac Brew installations for simple packages called bottles
-	# Packages younger than BREW_COOLDOWN_DAYS (default 7) are refused: see
+	# Packages younger than BREW_COOLDOWN_DAYS (default 7) warn, or are refused
+	# when BREW_COOLDOWN_STRICT=1: see
 	# brew_cooldown_ok and docs/install.md (r-ciso94).
 	# usage: brew_install [flags] [bottles...]
 	# returns: number of failed installed

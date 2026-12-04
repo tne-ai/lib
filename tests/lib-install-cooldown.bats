@@ -48,8 +48,16 @@ run_install() { run bash -c "source '$LIB'; brew_install foo"; }
 }
 
 # bats test_tags=unit
-@test "refuses a package younger than 7 days and does not install it" {
+@test "a package younger than 7 days warns but still installs" {
 	STUB_AGE_DAYS=2 run_install
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"WARNING foo changed 2 day(s) ago"* ]]
+	grep -q 'install foo' "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "BREW_COOLDOWN_STRICT=1 refuses a young package and does not install it" {
+	BREW_COOLDOWN_STRICT=1 STUB_AGE_DAYS=2 run_install
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"under the 7-day cooldown"* ]]
 	run grep -q 'install foo' "$STUB_LOG"
@@ -71,13 +79,13 @@ run_install() { run bash -c "source '$LIB'; brew_install foo"; }
 
 # bats test_tags=unit
 @test "BREW_COOLDOWN_DAYS raises the bar" {
-	BREW_COOLDOWN_DAYS=30 STUB_AGE_DAYS=10 run_install
+	BREW_COOLDOWN_STRICT=1 BREW_COOLDOWN_DAYS=30 STUB_AGE_DAYS=10 run_install
 	[ "$status" -eq 1 ]
 }
 
 # bats test_tags=unit
 @test "a non-numeric BREW_COOLDOWN_DAYS falls back to 7" {
-	BREW_COOLDOWN_DAYS=abc STUB_AGE_DAYS=2 run_install
+	BREW_COOLDOWN_STRICT=1 BREW_COOLDOWN_DAYS=abc STUB_AGE_DAYS=2 run_install
 	[ "$status" -eq 1 ]
 }
 

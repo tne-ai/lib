@@ -29,8 +29,9 @@ git push
 
 ## Brew install cooldown (r-ciso94)
 
-`brew_install` refuses to install a package whose formula or cask changed less
-than 7 days ago. Homebrew has no min-age setting of its own, so the check asks
+`brew_install` warns when a package it is about to install for the first time
+has a formula or cask that changed less than 7 days ago, and installs it
+anyway. Set `BREW_COOLDOWN_STRICT=1` to refuse instead. Homebrew has no min-age setting of its own, so the check asks
 GitHub instead.
 
 ### How the date check works
@@ -43,20 +44,24 @@ GitHub instead.
    (`gh api repos/Homebrew/homebrew-core/commits?path=<file>&per_page=1`,
    or `curl` when `gh` is missing).
 3. Today minus that commit's date is the age in whole days. Under the limit,
-   the install is refused and counted as a failure; the rest of the list
-   still installs.
+   a warning is printed and the install goes ahead, because brew has no older
+   version to fall back to and a fresh machine must still get its tools. With
+   `BREW_COOLDOWN_STRICT=1` the install is refused and counted as a failure;
+   the rest of the list still installs.
 
 Think of it as checking the "wet paint" sign: a recipe touched yesterday is
 fresh paint, so we wait a week for other people to find any problem first.
 
 ### Settings and limits
 
-| Setting              | Meaning                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `BREW_COOLDOWN_DAYS` | Minimum age in days. Default 7. `0` turns the check off. A non-number falls back to 7. |
+| Setting                | Meaning                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `BREW_COOLDOWN_DAYS`   | Minimum age in days. Default 7. `0` turns the check off. A non-number falls back to 7.   |
+| `BREW_COOLDOWN_STRICT` | Default off (warn and install). `1`/`true`/`yes`/`on` refuses a package under the limit. |
 
 - A bottle rebuild also changes the recipe file, so it restarts the clock.
-  This errs toward waiting, never toward installing early.
+  This errs toward warning more often, never less.
+- Only first installs are checked; installed packages are never upgraded here.
 - Needs `jq` plus `gh` or `curl`, and network access. If the age cannot be
   found (offline, rate limited, third-party tap) the install goes ahead and a
   warning is printed on stderr. It never skips the check silently.
