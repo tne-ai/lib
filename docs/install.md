@@ -29,10 +29,23 @@ git push
 
 ## Brew install cooldown (r-ciso94)
 
-`brew_install` warns when a package it is about to install for the first time
-has a formula or cask that changed less than 7 days ago, and installs it
-anyway. Set `BREW_COOLDOWN_STRICT=1` to refuse instead. Homebrew has no min-age setting of its own, so the check asks
-GitHub instead.
+Net result, by situation (default settings):
+
+| Situation                                                       | What happens                                                         |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| First install via `brew_install`, recipe 7+ days old            | Installs, silently.                                                  |
+| First install via `brew_install`, recipe under 7 days           | Prints a WARNING on stderr and installs anyway.                      |
+| Same, with `BREW_COOLDOWN_STRICT=1`                             | Refuses that package and counts it as a failure; the rest still run. |
+| Age cannot be found (offline, rate limit, other tap)            | Prints a warning and installs.                                       |
+| Package already installed                                       | `brew_install` skips it. No check.                                   |
+| Upgrades (`package_update` runs `brew update` + `brew upgrade`) | **Not checked.** Brew upgrades to whatever is newest.                |
+| Casks (`cask_install` runs `brew install --cask`)               | **Not checked** (only formulae go through `brew_install`).           |
+
+The default never blocks, so a fresh machine can always get its tools: Homebrew
+keeps only the newest recipe, so there is no older version to fall back to.
+The cooldown is a visible nudge, not a gate. Set `BREW_COOLDOWN_STRICT=1` for a
+gate on first installs of formulae. Homebrew has no min-age setting of its own,
+so the check asks GitHub instead.
 
 ### How the date check works
 
@@ -61,7 +74,7 @@ fresh paint, so we wait a week for other people to find any problem first.
 
 - A bottle rebuild also changes the recipe file, so it restarts the clock.
   This errs toward warning more often, never less.
-- Only first installs are checked; installed packages are never upgraded here.
+- Only first installs of formulae are checked. Upgrades and casks are not (see the table above).
 - Needs `jq` plus `gh` or `curl`, and network access. If the age cannot be
   found (offline, rate limited, third-party tap) the install goes ahead and a
   warning is printed on stderr. It never skips the check silently.

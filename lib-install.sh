@@ -178,8 +178,9 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 	}
 
 	# Mac Brew installations for simple packages called bottles
-	# Packages younger than BREW_COOLDOWN_DAYS (default 7) warn, or are refused
-	# when BREW_COOLDOWN_STRICT=1: see
+	# First installs of packages younger than BREW_COOLDOWN_DAYS (default 7) warn
+	# and install, or are refused when BREW_COOLDOWN_STRICT=1. Already-installed
+	# packages, upgrades (package_update) and casks are not checked: see
 	# brew_cooldown_ok and docs/install.md (r-ciso94).
 	# usage: brew_install [flags] [bottles...]
 	# returns: number of failed installed
