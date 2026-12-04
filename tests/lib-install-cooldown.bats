@@ -21,6 +21,8 @@ info)
 	fi
 	exit 0 ;;
 list) exit 1 ;;
+outdated) echo '{"formulae":[{"name":"foo"}],"casks":[{"name":"bar"}]}'; exit 0 ;;
+upgrade) echo "$*" >>"$STUB_LOG"; exit 0 ;;
 install) echo "install $*" >>"$STUB_LOG"; exit 0 ;;
 esac
 S
@@ -95,4 +97,48 @@ run_install() { run bash -c "source '$LIB'; brew_install foo"; }
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"cannot determine the age of foo"* ]]
 	grep -q 'install foo' "$STUB_LOG"
+}
+
+run_cask() { run bash -c "source '$LIB'; cask_install foo"; }
+run_upgrade() { run bash -c "source '$LIB'; brew_upgrade_all"; }
+
+# bats test_tags=unit
+@test "cask: a young cask warns and installs" {
+	STUB_AGE_DAYS=2 run_cask
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"WARNING foo changed 2 day(s) ago"* ]]
+	grep -q 'install --cask foo' "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "cask: STRICT refuses a young cask" {
+	BREW_COOLDOWN_STRICT=1 STUB_AGE_DAYS=2 run_cask
+	[ "$status" -eq 1 ]
+	run grep -q 'install --cask foo' "$STUB_LOG"
+	[ "$status" -ne 0 ]
+}
+
+# bats test_tags=unit
+@test "upgrade: old packages upgrade silently, formula and cask" {
+	STUB_AGE_DAYS=30 run_upgrade
+	[ "$status" -eq 0 ]
+	[[ "$output" != *WARNING* ]]
+	grep -q '^upgrade foo$' "$STUB_LOG"
+	grep -q '^upgrade --cask bar$' "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "upgrade: young packages warn and still upgrade" {
+	STUB_AGE_DAYS=2 run_upgrade
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"WARNING foo changed 2 day(s) ago"* ]]
+	grep -q '^upgrade foo$' "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "upgrade: STRICT skips young packages and keeps the installed version" {
+	BREW_COOLDOWN_STRICT=1 STUB_AGE_DAYS=2 run_upgrade
+	[ "$status" -eq 0 ]
+	run grep -q '^upgrade' "$STUB_LOG"
+	[ "$status" -ne 0 ]
 }

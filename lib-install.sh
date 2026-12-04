@@ -96,9 +96,16 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 			if ! brew info "$cask" &>/dev/null; then
 				log_verbose "$cask not a cask"
 				missing+=1
-			elif ! cask_is_installed "$cask" && ! brew install --cask ${flags[@]} "$cask"; then
-				log_verbose "$cask install failed"
-				missing+=1
+			elif ! cask_is_installed "$cask"; then
+				# r-ciso94: warn (or refuse with BREW_COOLDOWN_STRICT=1) on a fresh cask
+				if ! brew_cooldown_ok "$cask"; then
+					missing+=1
+					continue
+				fi
+				if ! brew install --cask ${flags[@]} "$cask"; then
+					log_verbose "$cask install failed"
+					missing+=1
+				fi
 			fi
 		done
 		log_verbose "cask install return $missing"
@@ -178,9 +185,9 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 	}
 
 	# Mac Brew installations for simple packages called bottles
-	# First installs of packages younger than BREW_COOLDOWN_DAYS (default 7) warn
-	# and install, or are refused when BREW_COOLDOWN_STRICT=1. Already-installed
-	# packages, upgrades (package_update) and casks are not checked: see
+	# First installs (brew_install, cask_install) and upgrades (brew_upgrade_all,
+	# called by package_update) of packages younger than BREW_COOLDOWN_DAYS (default
+	# 7) warn and proceed, or are refused when BREW_COOLDOWN_STRICT=1: see
 	# brew_cooldown_ok and docs/install.md (r-ciso94).
 	# usage: brew_install [flags] [bottles...]
 	# returns: number of failed installed
@@ -434,6 +441,29 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 		fi
 	}
 
+	# Upgrade outdated formulae and casks one at a time so each gets the r-ciso94
+	# cooldown check. Default: warn and upgrade. BREW_COOLDOWN_STRICT=1: skip the
+	# package and keep the installed version. Without jq, falls back to brew upgrade.
+	# usage: brew_upgrade_all
+	brew_upgrade_all() {
+		local json kind name
+		declare -i failed=0
+		if ! command -v jq &>/dev/null || ! json=$(brew outdated --json=v2 2>/dev/null); then
+			brew upgrade
+			return
+		fi
+		while read -r kind name; do
+			[[ -n $name ]] || continue
+			brew_cooldown_ok "$name" || continue
+			if [[ $kind == cask ]]; then
+				brew upgrade --cask "$name" || failed+=1
+			else
+				brew upgrade "$name" || failed+=1
+			fi
+		done < <(jq -r '(.formulae[]? | "formula \(.name)"), (.casks[]? | "cask \(.name)")' <<<"$json")
+		return "$failed"
+	}
+
 	## General package install when you do know what packager it is
 	# initialize package managers and update them all
 	# usage: package_update
@@ -448,7 +478,7 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 			# Need eval because of the $output piping
 			eval brew update "$output"
 			# ignore upgrade errors
-			eval brew upgrade "$output" || false
+			eval brew_upgrade_all "$output" || false
 		elif [[ $OSTYPE =~ darwin ]]; then
 			# if on Mac try macports (deprecated)
 			if command -v port >/dev/null; then

@@ -31,21 +31,21 @@ git push
 
 Net result, by situation (default settings):
 
-| Situation                                                       | What happens                                                         |
-| --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| First install via `brew_install`, recipe 7+ days old            | Installs, silently.                                                  |
-| First install via `brew_install`, recipe under 7 days           | Prints a WARNING on stderr and installs anyway.                      |
-| Same, with `BREW_COOLDOWN_STRICT=1`                             | Refuses that package and counts it as a failure; the rest still run. |
-| Age cannot be found (offline, rate limit, other tap)            | Prints a warning and installs.                                       |
-| Package already installed                                       | `brew_install` skips it. No check.                                   |
-| Upgrades (`package_update` runs `brew update` + `brew upgrade`) | **Not checked.** Brew upgrades to whatever is newest.                |
-| Casks (`cask_install` runs `brew install --cask`)               | **Not checked** (only formulae go through `brew_install`).           |
+| Situation                                                     | What happens                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| First install (`brew_install` or `cask_install`), 7+ days old | Installs, silently.                                                    |
+| First install, recipe under 7 days old                        | Prints a WARNING on stderr and installs anyway.                        |
+| Upgrade (`package_update` -> `brew_upgrade_all`), 7+ days old | Upgrades, silently.                                                    |
+| Upgrade, recipe under 7 days old                              | Prints a WARNING and upgrades anyway.                                  |
+| Either of the two above with `BREW_COOLDOWN_STRICT=1`         | First install: refused. Upgrade: skipped, the installed version stays. |
+| Age cannot be found (offline, rate limit, other tap)          | Prints a warning and proceeds.                                         |
+| Package already installed (`brew_install`, `cask_install`)    | Skipped. Upgrades are the separate path above.                         |
 
 The default never blocks, so a fresh machine can always get its tools: Homebrew
-keeps only the newest recipe, so there is no older version to fall back to.
-The cooldown is a visible nudge, not a gate. Set `BREW_COOLDOWN_STRICT=1` for a
-gate on first installs of formulae. Homebrew has no min-age setting of its own,
-so the check asks GitHub instead.
+keeps only the newest recipe, so a first install has no older version to fall
+back to. An upgrade does have one (the version already installed), which is why
+STRICT can skip it safely. Homebrew has no min-age setting of its own, so the
+check asks GitHub instead.
 
 ### How the date check works
 
@@ -74,11 +74,12 @@ fresh paint, so we wait a week for other people to find any problem first.
 
 - A bottle rebuild also changes the recipe file, so it restarts the clock.
   This errs toward warning more often, never less.
-- Only first installs of formulae are checked. Upgrades and casks are not (see the table above).
+- `brew_upgrade_all` checks each outdated package one at a time. Without `jq`, or if
+  `brew outdated` fails, it falls back to a plain unchecked `brew upgrade`.
 - Needs `jq` plus `gh` or `curl`, and network access. If the age cannot be
   found (offline, rate limited, third-party tap) the install goes ahead and a
   warning is printed on stderr. It never skips the check silently.
-- Only `brew_install` enforces this. Scripts that call `brew install`
+- Only `brew_install`, `cask_install` and `package_update` enforce this. Scripts that call `brew install`
   directly, including ones that cannot source this library, are not covered.
 - Tests: `bats tests/lib-install-cooldown.bats` (brew and gh are stubbed, no
   network).
