@@ -129,7 +129,50 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 		return "$missing"
 	}
 
+	# r-ciso94 cooldown: brew has no native min-age option, so ask GitHub when the
+	# package's formula or cask last changed in its tap (a bottle rebuild counts, so
+	# the check errs toward waiting). Prints whole days, or nothing when unknown.
+	# usage: brew_age_days package
+	brew_age_days() {
+		local info tap path repo date epoch
+		command -v jq &>/dev/null || return 1
+		info=$(brew info --json=v2 "$1" 2>/dev/null) || return 1
+		read -r tap path < <(jq -r '(.formulae[0] // .casks[0]) | "\(.tap) \(.ruby_source_path)"' <<<"$info") || return 1
+		case "$tap" in
+		homebrew/core | homebrew/cask) repo="Homebrew/homebrew-${tap#homebrew/}" ;;
+		*) repo="" ;;
+		esac
+		[[ -n $repo && -n $path && $path != null ]] || return 1
+		if command -v gh &>/dev/null; then
+			date=$(gh api "repos/$repo/commits?path=$path&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null) || return 1
+		else
+			date=$(curl -fsS "https://api.github.com/repos/$repo/commits?path=$path&per_page=1" 2>/dev/null | jq -r '.[0].commit.committer.date') || return 1
+		fi
+		[[ -n $date && $date != null ]] || return 1
+		epoch=$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$date" +%s 2>/dev/null || date -u -d "$date" +%s 2>/dev/null) || return 1
+		echo $((($(date -u +%s) - epoch) / 86400))
+	}
+
+	# Returns 0 when the package is old enough to install (or the age is unknown,
+	# which is reported on stderr, never silent). BREW_COOLDOWN_DAYS=0 turns it off.
+	# usage: brew_cooldown_ok package
+	brew_cooldown_ok() {
+		local days="${BREW_COOLDOWN_DAYS:-7}" age
+		[[ $days =~ ^[0-9]+$ ]] || days=7
+		((days > 0)) || return 0
+		if ! age=$(brew_age_days "$1") || [[ -z $age ]]; then
+			echo "brew cooldown: cannot determine the age of $1; installing without the r-ciso94 check" >&2
+			return 0
+		fi
+		if ((age < days)); then
+			echo "brew cooldown: $1 changed $age day(s) ago, under the ${days}-day cooldown (r-ciso94); set BREW_COOLDOWN_DAYS=0 to override" >&2
+			return 1
+		fi
+	}
+
 	# Mac Brew installations for simple packages called bottles
+	# Packages younger than BREW_COOLDOWN_DAYS (default 7) are refused: see
+	# brew_cooldown_ok and docs/install.md (r-ciso94).
 	# usage: brew_install [flags] [bottles...]
 	# returns: number of failed installed
 	# if the package is not in brew then count that as a failed installation
@@ -153,6 +196,10 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 				failed+=1
 			elif ! brew_is_installed "$package"; then
 				log_verbose "$package not installed"
+				if ! brew_cooldown_ok "$package"; then
+					failed+=1
+					continue
+				fi
 				# shellcheck disable=SC2068
 				if ! brew install ${flags[@]} "$package"; then
 					log_verbose "$package install failed"
