@@ -202,15 +202,22 @@ FILE ?= \
 # node-version disabled: use mise (.mise.toml) for node version management instead
 #			.node-version \
 
+# Plugin-only workflows (stamp-marketplace, validate-plugins, sync-skills) live in
+# workflow.plugin.base and install only into marketplace repos: a repo that has a
+# .claude-plugin/ dir, or set PLUGIN_INSTALL=yes to force.
+PLUGIN_INSTALL ?= $(shell [ -d .claude-plugin ] && echo yes)
+PLUGIN_TEMPLATE ?= workflow.plugin.base
+PLUGIN_FILE ?= .github/workflows
+
 .PHONY: install-repo
-## install-repo: copy the skeleton files a new repo set PYTHON_INSTALL for python template
+## install-repo: copy the skeleton files a new repo set PYTHON_INSTALL for python template, PLUGIN_INSTALL for marketplace workflows
 install-repo:
 	# Makefile: only copy if missing (--ignore-existing) to preserve custom targets
 	rsync -vL --chmod=F664 --ignore-existing \
 		"$(WS_DIR)/git/src/lib/Makefile.base" Makefile
 	# rsync -u skips files newer on the destination (use FORCE=true to override)
-	FILE=( $(FILE) $(if $(PYTHON_INSTALL),$(PYTHON_FILE)) ) && \
-	TEMPLATE=( $(TEMPLATE) $(if $(PYTHON_INSTALL),$(PYTHON_TEMPLATE)) ) && \
+	FILE=( $(FILE) $(if $(PYTHON_INSTALL),$(PYTHON_FILE)) $(if $(PLUGIN_INSTALL),$(PLUGIN_FILE)) ) && \
+	TEMPLATE=( $(TEMPLATE) $(if $(PYTHON_INSTALL),$(PYTHON_TEMPLATE)) $(if $(PLUGIN_INSTALL),$(PLUGIN_TEMPLATE)) ) && \
 	LIB_DIR="$(WS_DIR)/git/src/lib" && \
 	RSYNC_OPTS="-vL --chmod=F664" && \
 	if ! $(FORCE); then RSYNC_OPTS="$$RSYNC_OPTS -u"; fi && \
