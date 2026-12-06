@@ -227,6 +227,11 @@ install-repo:
 			rsync -r $$RSYNC_OPTS "$$SRC_FILE/" "$$DEST_FILE/"; \
 		fi; \
 	done
+	# rsync never rewrites an existing .gitignore (no FORCE), so repos created
+	# before .worktree/ joined gitignore.base never get it. Append just that
+	# line, idempotently (same grep -qx guard as cai-run4-worktree).
+	touch .gitignore
+	grep -qx '.worktree/' .gitignore || { [ -z "$$(tail -c1 .gitignore)" ] || echo >> .gitignore; echo '.worktree/' >> .gitignore; }
 
 # install-repo-old: deprecated Install repo
 # replaced by a set of variables instead of hard coded
