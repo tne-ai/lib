@@ -48,7 +48,7 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version-file: .tool-versions
       - name: Display Python version
         run: python --version
       - name: Cache pip
@@ -76,7 +76,7 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version-file: .tool-versions
       - name: Install node
         uses: actions/setup-node@v6
         with:
