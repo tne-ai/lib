@@ -24,13 +24,6 @@ jobs:
   python:
     runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_LABEL || 'ubuntu-latest' }}
     # Note with this version testing you do not need tox in the cloud
-    strategy:
-      matrix:
-        # 3.7 will not run with the current requirements.txt pinning
-        # we do not need matrix that is in python version
-        # https://github.com/actions/setup-python/issues/249
-        # Need to quote "3.10" as this gets converted otherwise to 3.1
-        python-version: ["3.12", "3.13"]
     # checkout repo under $GITHUB_WORKSPACE
     steps:
       - name: Checkout action
@@ -49,7 +42,8 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python-version }}
+          # standard: test on 3.13 only, no version matrix
+          python-version: "3.13"
       - name: Display Python version
         run: python --version
       - name: Cache pip
@@ -87,7 +81,7 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: 3.13
+          python-version: "3.13"
       # # https://snapcraft.io/install/shfmt/ubuntu
       # Using snapd fails on act so instead use pre-commit
       # that does its own installation rather than needing shfmt
