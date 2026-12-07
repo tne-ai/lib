@@ -42,8 +42,8 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          # standard: test on 3.13 only, no version matrix
-          python-version: "3.13"
+          # single source: .tool-versions (r-cto-dev195), no version matrix
+          python-version-file: .tool-versions
       - name: Display Python version
         run: python --version
       - name: Cache pip
@@ -81,7 +81,7 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version-file: .tool-versions
       # # https://snapcraft.io/install/shfmt/ubuntu
       # Using snapd fails on act so instead use pre-commit
       # that does its own installation rather than needing shfmt
