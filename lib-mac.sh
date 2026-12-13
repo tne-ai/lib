@@ -149,6 +149,28 @@ mac_codename() {
 	esac
 }
 
+# mac_dmg_attach dmg mountpoint
+#   Mount read-only and hidden from Finder. Uses `diskutil image` (hdiutil is
+#   deprecated) and falls back to hdiutil on macOS releases that lack it.
+mac_dmg_attach() {
+	local dmg="${1:?mac_dmg_attach: dmg required}" mnt="${2:?mac_dmg_attach: mountpoint required}"
+	if diskutil image attach --help &>/dev/null; then
+		diskutil image attach --mountOptions nobrowse --readOnly --mountPoint "$mnt" "$dmg" >/dev/null
+	else
+		hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+	fi
+}
+
+# mac_dmg_detach mountpoint
+mac_dmg_detach() {
+	local mnt="${1:?mac_dmg_detach: mountpoint required}"
+	if diskutil image attach --help &>/dev/null; then
+		diskutil eject "$mnt" >/dev/null
+	else
+		hdiutil detach "$mnt" >/dev/null
+	fi
+}
+
 # find a file in the /Volumes and you can use the wild card at the end
 # usage: find_in_volume filename [volume with wild carding]
 find_in_volume() {
@@ -179,7 +201,7 @@ find_in_volume_open_then_detach() {
 
 	open "$app"
 	read -r -p "Press any key when you are done installing $app "
-	hdiutil detach "$(dirname "$app")"
+	mac_dmg_detach "$(dirname "$app")"
 }
 
 # Looks in /Volumes and then moves the app it finds
@@ -194,5 +216,58 @@ find_in_volume_copy_then_detach() {
 	if [[ ! -e /Applications/$(basename "$app") ]]; then
 		cp -r "$app" /Applications
 	fi
-	hdiutil detach "$(dirname "$app")"
+	mac_dmg_detach "$(dirname "$app")"
+}
+
+# mac_gatekeeper_allow app_path...
+#   Make Gatekeeper accept unnotarized apps: clear the quarantine flag and
+#   ad-hoc sign if the signature does not verify.
+mac_gatekeeper_allow() {
+	local app
+	for app in "$@"; do
+		xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+		codesign --verify "$app" 2>/dev/null || codesign --force --deep --sign - "$app" 2>/dev/null || true
+	done
+}
+
+# mac_dmg_install name url
+#   Download a .dmg, copy its .app to /Applications, and clear the quarantine
+#   flag (and ad-hoc sign if unsigned) so Gatekeeper lets it launch. Needed for
+#   casks that Homebrew disabled for failing the Gatekeeper check.
+#   Idempotent: skips if /Applications/<name>.app exists unless FORCE=true.
+mac_dmg_install() {
+	local name="${1:?mac_dmg_install: app name required}"
+	local url="${2:?mac_dmg_install: url required}"
+	local app="/Applications/$name.app"
+	if [[ -e $app ]] && ! ${FORCE:-false}; then
+		log_verbose "$app already installed"
+		return 0
+	fi
+	local tmp dmg mnt src
+	tmp="$(mktemp -d)"
+	dmg="$tmp/$name.dmg"
+	log_verbose "downloading $url"
+	curl -fL --retry 3 -o "$dmg" "$url" || {
+		rm -rf "$tmp"
+		return 1
+	}
+	mnt="$tmp/mnt"
+	mkdir -p "$mnt"
+	mac_dmg_attach "$dmg" "$mnt" || {
+		rm -rf "$tmp"
+		return 1
+	}
+	src="$(find "$mnt" -maxdepth 2 -name '*.app' -print -quit)"
+	if [[ -z $src ]]; then
+		log_error "no .app found in $url"
+		mac_dmg_detach "$mnt"
+		rm -rf "$tmp"
+		return 1
+	fi
+	rm -rf "$app"
+	ditto "$src" "$app"
+	mac_dmg_detach "$mnt"
+	rm -rf "$tmp"
+	mac_gatekeeper_allow "$app"
+	log_verbose "installed $app"
 }
