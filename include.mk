@@ -187,6 +187,7 @@ TEMPLATE ?= \
 			pre-commit-config.full.yaml \
 			prettierignore.base \
 			markdownlint-cli2.base.yaml \
+			rumdl.base.toml \
 			docs.base \
 			workflow.base
 # node-version disabled: use mise (.mise.toml) for node version management instead
@@ -197,6 +198,7 @@ FILE ?= \
 			.pre-commit-config.yaml \
 			.prettierignore \
 			.markdownlint-cli2.yaml \
+			.rumdl.toml \
 			docs \
 			.github/workflows
 # node-version disabled: use mise (.mise.toml) for node version management instead

@@ -1,0 +1,17 @@
+# rumdl config: single markdown linter/formatter (replaces prettier-md, markdownlint, markdown-toc).
+# Self-contained: copy this file into any repo; nothing else is referenced.
+# Run: uvx rumdl@0.4.2 check --no-cache   (fmt to auto-fix)
+
+[global]
+line-length = 120
+exclude = ["archive", "_archived", "node_modules", ".worktree"]
+enable = ["MD073"]
+disable = [
+  "MD049", "MD040", "MD036", "MD041", "MD024", "MD034",
+  "MD033", "MD025", "MD037", "MD060",
+]
+
+[MD073]
+min-level = 1
+max-level = 4
+indent = 2

@@ -81,7 +81,9 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-      # markdownlint-cli2 pre-commit hook self-installs; no npm global needed
+      # rumdl runs via the pre-commit hook (uvx rumdl@0.4.2); needs uv, installed below
+      - name: Install uv
+        run: pipx install uv
       # No Homebrew on runners (r-cai-arch184-no-homebrew-in-gha). shellcheck ships
       # preinstalled on ubuntu runners; hadolint is a pinned release binary.
       - name: Install hadolint
