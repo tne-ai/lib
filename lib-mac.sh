@@ -214,7 +214,7 @@ find_in_volume_copy_then_detach() {
 	if [[ -z $app ]]; then return 1; fi
 
 	if [[ ! -e /Applications/$(basename "$app") ]]; then
-		cp -r "$app" /Applications
+		cp -R "$app" /Applications
 	fi
 	mac_dmg_detach "$(dirname "$app")"
 }
@@ -230,33 +230,52 @@ mac_gatekeeper_allow() {
 	done
 }
 
-# mac_dmg_install name url
-#   Download a .dmg, copy its .app to /Applications, and clear the quarantine
-#   flag (and ad-hoc sign if unsigned) so Gatekeeper lets it launch. Needed for
-#   casks that Homebrew disabled for failing the Gatekeeper check.
-#   Idempotent: skips if /Applications/<name>.app exists unless FORCE=true.
+# mac_dmg_install [-g] name url
+#   Last resort for apps with no Homebrew cask (r-cio99): download a .dmg and
+#   copy its .app to /Applications. The download is cached via download_url
+#   (lib-install.sh, must be sourced) in DOWNLOAD_DIR (default $WS_DIR/cache).
+#   -g also runs mac_gatekeeper_allow (clear quarantine, ad-hoc sign). It is
+#   never implied: only pass it for apps Homebrew disabled for failing Gatekeeper.
+#   MAC_APPS_DIR overrides /Applications (for tests).
+#   Idempotent: skips if the app exists unless FORCE=true.
 mac_dmg_install() {
+	local gatekeeper=false opt OPTIND=1
+	while getopts g opt; do
+		case $opt in
+		g) gatekeeper=true ;;
+		*) return 1 ;;
+		esac
+	done
+	shift $((OPTIND - 1))
 	local name="${1:?mac_dmg_install: app name required}"
 	local url="${2:?mac_dmg_install: url required}"
-	local app="/Applications/$name.app"
+	local app="${MAC_APPS_DIR:-/Applications}/$name.app"
 	if [[ -e $app ]] && ! ${FORCE:-false}; then
 		log_verbose "$app already installed"
 		return 0
 	fi
-	local tmp dmg mnt src
-	tmp="$(mktemp -d)"
-	dmg="$tmp/$name.dmg"
-	log_verbose "downloading $url"
-	curl -fL --retry 3 -o "$dmg" "$url" || {
-		rm -rf "$tmp"
+	if ! declare -F download_url >/dev/null; then
+		log_error "mac_dmg_install needs lib-install.sh for download_url"
+		return 1
+	fi
+	local dir="${DOWNLOAD_DIR:-${WS_DIR:?mac_dmg_install: WS_DIR or DOWNLOAD_DIR required}/cache}"
+	local file="${url##*/}"
+	file="${file%%\?*}"
+	[[ $file == *.dmg ]] || file="$name.dmg"
+	local dmg="$dir/$file"
+	download_url "$url" "$dmg" "$dir" || {
+		log_error "download failed: $url"
 		return 1
 	}
+	local tmp mnt src
+	tmp="$(mktemp -d)"
 	mnt="$tmp/mnt"
 	mkdir -p "$mnt"
-	mac_dmg_attach "$dmg" "$mnt" || {
-		rm -rf "$tmp"
+	if ! mac_dmg_attach "$dmg" "$mnt"; then
+		log_error "$dmg is not a mountable dmg (bad download?), removing it from the cache"
+		rm -rf "$dmg" "$tmp"
 		return 1
-	}
+	fi
 	src="$(find "$mnt" -maxdepth 2 -name '*.app' -print -quit)"
 	if [[ -z $src ]]; then
 		log_error "no .app found in $url"
@@ -264,10 +283,11 @@ mac_dmg_install() {
 		rm -rf "$tmp"
 		return 1
 	fi
+	mkdir -p "$(dirname "$app")"
 	rm -rf "$app"
 	ditto "$src" "$app"
 	mac_dmg_detach "$mnt"
 	rm -rf "$tmp"
-	mac_gatekeeper_allow "$app"
+	if $gatekeeper; then mac_gatekeeper_allow "$app"; fi
 	log_verbose "installed $app"
 }
