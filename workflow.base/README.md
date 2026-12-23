@@ -1,7 +1,13 @@
 # Rich's Fine GitHub Actions default Workflows
 
-The activated ones should end in .yaml to disable an action,
-just add any other suffix, we use `.yaml.disabled` as a convention
+The activated ones should end in .yaml or .yml. To disable an action,
+just add any other suffix, we use `.yaml.disabled` (or `.yml.disabled`) as a convention.
+
+**Policy: disable, don't delete.** Workflows are trivial to turn off and back on
+by renaming, so retire one by adding the `.disabled` suffix and keep the file in
+`workflow.base/`. Delete a workflow only when it is broken beyond repair, not
+because it is unused today. This keeps it available to every repo that wants it
+later and keeps `make install-repo` distributing one consistent set.
 
 This gets copied into your repo with `make install-repo` and you can modify
 
