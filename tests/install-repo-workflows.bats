@@ -1,12 +1,13 @@
 #!/usr/bin/env bats
 # install-repo-workflows.bats — plugin-only workflows (stamp-marketplace,
 # validate-plugins, sync-skills) must install only into marketplace repos.
-# Generic workflows (lint, dependabot.automerge, claude*) install everywhere.
+# Generic workflows (lint, dependabot.automerge) install everywhere; claude*.yml.disabled ship disabled.
 #
 # Run: bats tests/install-repo-workflows.bats
 
 PLUGIN_ONLY="stamp-marketplace.workflow.yaml validate-plugins.workflow.yaml sync-skills.yml"
-GENERIC="lint.workflow.yaml dependabot.automerge.workflow.yaml claude.yml claude-review.yml claude-security.yml claude-triage.yml"
+GENERIC="lint.workflow.yaml dependabot.automerge.workflow.yaml"
+DISABLED="claude.yml.disabled claude-review.yml.disabled claude-security.yml.disabled claude-triage.yml.disabled"
 
 setup() {
 	LIB_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
@@ -30,6 +31,13 @@ run_install() {
 	run_install
 	[ "$status" -eq 0 ]
 	for f in $GENERIC; do [ -f "$REPO/.github/workflows/$f" ]; done
+}
+
+@test "claude workflows ship disabled, not active" {
+	run_install
+	[ "$status" -eq 0 ]
+	for f in $DISABLED; do [ -f "$REPO/.github/workflows/$f" ]; done
+	for f in claude.yml claude-review.yml claude-security.yml claude-triage.yml; do [ ! -e "$REPO/.github/workflows/$f" ]; done
 }
 
 @test "plain repo gets NO plugin-only workflows" {
