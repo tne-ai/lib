@@ -291,3 +291,39 @@ mac_dmg_install() {
 	if $gatekeeper; then mac_gatekeeper_allow "$app"; fi
 	log_verbose "installed $app"
 }
+
+# mac_jxa script.js [args...]
+#   Runs a JavaScript for Automation (JXA) file with osascript. The args reach
+#   the script's run(argv). Returns 1 if the file or osascript is missing.
+mac_jxa() {
+	local script="${1:?mac_jxa: script file required}"
+	shift
+	if [[ ! -r $script ]]; then
+		log_warning "mac_jxa: cannot read $script"
+		return 1
+	fi
+	if ! command -v osascript >/dev/null; then
+		log_warning "mac_jxa: osascript not found (macOS only)"
+		return 1
+	fi
+	osascript -l JavaScript "$script" "$@"
+}
+
+# mac_music_backup [dest_dir]
+#   Copies the Apple Music library bundle to dest_dir (default ~/Music/backups)
+#   as "Music Library-YYYYmmdd-HHMMSS.musiclibrary" and prints the path.
+#   MUSIC_LIBRARY overrides the source (for tests). Returns 1 if it is missing.
+mac_music_backup() {
+	local dest="${1:-$HOME/Music/backups}"
+	local src="${MUSIC_LIBRARY:-$HOME/Music/Music/Music Library.musiclibrary}"
+	if [[ ! -e $src ]]; then
+		log_warning "mac_music_backup: no library at $src"
+		return 1
+	fi
+	mkdir -p "$dest"
+	local out
+	out="$dest/Music Library-$(date +%Y%m%d-%H%M%S).musiclibrary"
+	cp -R "$src" "$out"
+	log_verbose "backed up $src to $out"
+	echo "$out"
+}
