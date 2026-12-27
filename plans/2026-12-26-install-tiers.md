@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-26
-- Rule: `r-cto-dev215-install-tiers`
+- Rule: `r-cto-dev216-install-tiers`
 
 ## Context
 
@@ -55,5 +55,5 @@ Octave and Acrobat Reader are no longer installed in any tier.
 - rustup's `complete` profile "will almost always fail" because components
   disappear. The `max` tier carries the same risk, so its package lists need
   a check that every name still resolves.
-- `install.sh` is the next adopter. It must use the same helpers and the
+- `install.sh` and `user-install.sh` have adopted the same helpers and the
   same `-T` flag.

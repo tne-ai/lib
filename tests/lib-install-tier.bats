@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# lib-install-tier.bats — install tiers min < default < max (r-cto-dev215-install-tiers)
+# lib-install-tier.bats — install tiers min < default < max (r-cto-dev216-install-tiers)
 # Run: bats tests/lib-install-tier.bats
 
 LIB="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)/lib-install.sh"

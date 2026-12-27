@@ -20,7 +20,7 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 	# how to do an indirect reference
 	eval "$lib_name=true"
 
-	# Install tiers, modelled on rustup profiles (r-cto-dev215-install-tiers):
+	# Install tiers, modelled on rustup profiles (r-cto-dev216-install-tiers):
 	# min < default < max. INSTALL_TIER holds the current tier and defaults to
 	# default, so a script that never sets it behaves as it always did.
 	INSTALL_TIER="${INSTALL_TIER:-default}"
