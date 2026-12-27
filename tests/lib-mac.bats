@@ -85,3 +85,40 @@ make_dmg() {
 	[ "$status" -eq 1 ]
 	[[ $output == *"download_url"* ]]
 }
+
+@test "mac_jxa: missing script returns 1" {
+	# shellcheck disable=SC2329
+	log_warning() { echo "WARN: $*" >&2; }
+	run mac_jxa "$T/nope.js"
+	[ "$status" -eq 1 ]
+}
+
+@test "mac_jxa: passes args to osascript with -l JavaScript" {
+	# shellcheck disable=SC2329
+	log_warning() { :; }
+	mkdir -p "$T/bin"
+	printf '#!/usr/bin/env bash\necho "$@" >"%s"\n' "$T/args" >"$T/bin/osascript"
+	chmod +x "$T/bin/osascript"
+	echo "x" >"$T/s.js"
+	PATH="$T/bin:$PATH" run mac_jxa "$T/s.js" report out.csv
+	[ "$status" -eq 0 ]
+	[ "$(cat "$T/args")" = "-l JavaScript $T/s.js report out.csv" ]
+}
+
+@test "mac_music_backup: copies the library to a timestamped bundle" {
+	# shellcheck disable=SC2329
+	log_warning() { :; }
+	mkdir -p "$T/lib.musiclibrary"
+	echo db >"$T/lib.musiclibrary/data"
+	MUSIC_LIBRARY="$T/lib.musiclibrary" run mac_music_backup "$T/bk"
+	[ "$status" -eq 0 ]
+	[ -f "$output/data" ]
+}
+
+@test "mac_music_backup: missing library returns 1 and creates nothing" {
+	# shellcheck disable=SC2329
+	log_warning() { :; }
+	MUSIC_LIBRARY="$T/none" run mac_music_backup "$T/bk"
+	[ "$status" -eq 1 ]
+	[ ! -e "$T/bk" ]
+}
