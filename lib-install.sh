@@ -20,6 +20,40 @@ if eval "[[ -z \${$lib_name+x} ]]"; then
 	# how to do an indirect reference
 	eval "$lib_name=true"
 
+	# Install tiers, modelled on rustup profiles (r-cto-dev215-install-tiers):
+	# min < default < max. INSTALL_TIER holds the current tier and defaults to
+	# default, so a script that never sets it behaves as it always did.
+	INSTALL_TIER="${INSTALL_TIER:-default}"
+
+	# usage: install_tier_rank tier -- print 0, 1 or 2; return 1 if not a tier
+	install_tier_rank() {
+		case "$1" in
+		min) echo 0 ;;
+		default) echo 1 ;;
+		max) echo 2 ;;
+		*) return 1 ;;
+		esac
+	}
+
+	# usage: install_tier_set tier -- validate, then set and export INSTALL_TIER
+	install_tier_set() {
+		if ! install_tier_rank "$1" >/dev/null; then
+			echo "install tier must be min, default or max, not '$1'" >&2
+			return 1
+		fi
+		INSTALL_TIER="$1"
+		export INSTALL_TIER
+	}
+
+	# usage: install_tier_at_least tier -- true when INSTALL_TIER is that tier or
+	# bigger, so "if install_tier_at_least default" holds for default and max
+	install_tier_at_least() {
+		local want have
+		want="$(install_tier_rank "$1")" || return 1
+		have="$(install_tier_rank "$INSTALL_TIER")" || return 1
+		((have >= want))
+	}
+
 	# brew_profile_install brew shell profile
 	brew_profile_install() {
 		# pre-install may have added this or otherwise, so if
