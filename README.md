@@ -22,6 +22,28 @@ set with `make runner-label` or see
 [tne-ai/bin](https://github.com/tne-ai/bin#github-actions-blacksmith-runners)
 for full setup docs.
 
+## Install tiers
+
+`lib-install.sh` gives every install script the same three tiers, modelled on
+rustup profiles. See `plans/2026-12-26-install-tiers.md` for the reasons.
+
+| Tier      | Meaning                                   |
+| --------- | ----------------------------------------- |
+| `min`     | the smallest working machine              |
+| `default` | what you get with no flag                 |
+| `max`     | everything, including heavy optional apps |
+
+A script takes `-T min|default|max`, which sets `INSTALL_TIER`. In the script:
+
+```bash
+install_tier_set "$INSTALL_TIER" || exit 1
+if install_tier_at_least default; then
+    # runs for default and max
+fi
+```
+
+Tests are in `tests/lib-install-tier.bats`.
+
 ## Getting to the full documentation
 
 This has moved to a Mkdocs formatted website at
