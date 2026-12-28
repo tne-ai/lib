@@ -166,13 +166,11 @@ update-repo:
 #
 # set PYTHON_INSTALL to force installation python install-repo
 PYTHON_TEMPLATE ?= \
-			tool-versions.base \
 			envrc.base \
 			python_version.base \
 			pyproject.base.toml
 
 PYTHON_FILE ?= \
-			.tool-versions  \
 			.envrc  \
 			.python_version \
 			pyproject.toml
@@ -182,7 +180,10 @@ PYTHON_FILE ?= \
 #			netlify.base.toml       -> netlify.toml
 #			mkdocs.base.yml         -> mkdocs.yml
 #			requirements.netlify.txt -> requirements.txt
+# .tool-versions is the single runtime-version source (r-cto-dev195); CI reads it
+# via python-version-file, so every repo needs it, not only python ones.
 TEMPLATE ?= \
+			tool-versions.base \
 			gitignore.base \
 			pre-commit-config.full.yaml \
 			prettierignore.base \
@@ -194,6 +195,7 @@ TEMPLATE ?= \
 #			node-version.base \
 
 FILE ?= \
+			.tool-versions \
 			.gitignore \
 			.pre-commit-config.yaml \
 			.prettierignore \
