@@ -40,7 +40,7 @@ jobs:
           # submodules: recursive
       # install latest python version
       - name: Setup python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           # single source: .tool-versions (r-cto-dev195), no version matrix
           python-version-file: .tool-versions
@@ -79,7 +79,7 @@ jobs:
           # submodules: recursive
       # pre-commit needs python
       - name: Setup python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version-file: .tool-versions
       # # https://snapcraft.io/install/shfmt/ubuntu
