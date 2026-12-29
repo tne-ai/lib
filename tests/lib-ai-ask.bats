@@ -31,17 +31,20 @@ STUB
 
 teardown() { rm -rf "$T"; }
 
+# stub_reply JSON: what the stub claude prints (a function, so the tests do not assign in a bats subshell)
+stub_reply() { export STUB_REPLY="$1"; }
+
 ask() { bash -c "source '$LIB'; $*"; }
 
 @test "ai_ask prints the result field" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	run ask "ai_ask 'say ok'"
 	[ "$status" -eq 0 ]
 	[ "$output" = "ok" ]
 }
 
 @test "ai_ask runs claude with no tools, skills, MCP or saved session, on haiku" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	run ask "ai_ask 'say ok'"
 	[ "$status" -eq 0 ]
 	args="$(tr '\n' ' ' <"$STUB_ARGS")"
@@ -54,7 +57,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 }
 
 @test "ai_ask takes the model from the argument, then AI_ASK_MODEL" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	run env AI_ASK_MODEL=sonnet bash -c "source '$LIB'; ai_ask 'x'"
 	[[ "$(tr '\n' ' ' <"$STUB_ARGS")" == *"--model sonnet"* ]]
 	run ask "ai_ask 'x' opus"
@@ -62,7 +65,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 }
 
 @test "ai_ask fails on an error reply and on a failed claude" {
-	export STUB_REPLY='{"is_error":true,"result":"Not logged in"}'
+	stub_reply '{"is_error":true,"result":"Not logged in"}'
 	run ask "ai_ask 'x'"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"Not logged in"* ]]
@@ -71,14 +74,14 @@ ask() { bash -c "source '$LIB'; $*"; }
 }
 
 @test "ai_ask removes the API key and token from the call, so the subscription is used" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	run env ANTHROPIC_API_KEY=sk-test ANTHROPIC_AUTH_TOKEN=tok bash -c "source '$LIB'; ai_ask 'x'"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$STUB_ENV")" = "key=none token=none" ]
 }
 
 @test "AI_ASK_PAYG=true keeps the API key" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	export STUB_AUTH='{"loggedIn":true,"authMethod":"console"}'
 	run env AI_ASK_PAYG=true ANTHROPIC_API_KEY=sk-test bash -c "source '$LIB'; ai_ask 'x'"
 	[ "$status" -eq 0 ]
@@ -86,7 +89,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 }
 
 @test "a Console (API billing) login is refused by default" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	export STUB_AUTH='{"loggedIn":true,"authMethod":"console"}'
 	run ask "ai_ask 'x'"
 	[ "$status" -eq 1 ]
@@ -95,7 +98,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 }
 
 @test "logged out with no terminal fails and says how to log in, without calling the model" {
-	export STUB_REPLY='{"is_error":false,"result":"ok"}'
+	stub_reply '{"is_error":false,"result":"ok"}'
 	export STUB_AUTH='{"loggedIn":false}'
 	run ask "ai_ask 'x'"
 	[ "$status" -eq 1 ]
@@ -109,14 +112,14 @@ ask() { bash -c "source '$LIB'; $*"; }
 
 @test "ai_ask_json strips a markdown fence and prints compact JSON" {
 	# shellcheck disable=SC2016
-	export STUB_REPLY='{"is_error":false,"result":"```json\n{\"a\": [1, 2]}\n```"}'
+	stub_reply '{"is_error":false,"result":"```json\n{\"a\": [1, 2]}\n```"}'
 	run ask "ai_ask_json 'x'"
 	[ "$status" -eq 0 ]
 	[ "$output" = '{"a":[1,2]}' ]
 }
 
 @test "ai_ask_json rejects a reply that is not JSON" {
-	export STUB_REPLY='{"is_error":false,"result":"Sure! Here you go."}'
+	stub_reply '{"is_error":false,"result":"Sure! Here you go."}'
 	run ask "ai_ask_json 'x'"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"not JSON"* ]]
