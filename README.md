@@ -44,6 +44,23 @@ fi
 
 Tests are in `tests/lib-install-tier.bats`.
 
+## Asking a model from a script
+
+`lib-ai.sh` has `ai_ask PROMPT [MODEL]` and `ai_ask_json PROMPT [MODEL]`. Data to read goes on stdin.
+Both use your Claude subscription login, never the pay-as-you-go API: `ai_login` checks
+`claude auth status`, runs `claude auth login --claudeai` when you have a terminal, and removes
+`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the call. `AI_ASK_PAYG=true` opts out.
+The call runs on haiku (`AI_ASK_MODEL` changes it) with no tools, skills or MCP servers, which costs
+about $0.002 a call against $0.31 for a default `claude -p`. The reply is a claim, so check it with a
+script before acting on it (r-cto-dev213-code-or-ai).
+
+```bash
+source lib-ai.sh
+verdict=$(ai_ask_json 'Reply only JSON {"same": true|false}: ...') || exit 1
+```
+
+Tests are in `tests/lib-ai-ask.bats`; they use a stub `claude`, so they cost nothing.
+
 ## Getting to the full documentation
 
 This has moved to a Mkdocs formatted website at
