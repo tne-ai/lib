@@ -33,6 +33,7 @@ teardown() { rm -rf "$T"; }
 
 # stub_reply JSON: what the stub claude prints (a function, so the tests do not assign in a bats subshell)
 stub_reply() { export STUB_REPLY="$1"; }
+stub_auth() { export STUB_AUTH="$1"; }
 
 ask() { bash -c "source '$LIB'; $*"; }
 
@@ -82,7 +83,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 
 @test "AI_ASK_PAYG=true keeps the API key" {
 	stub_reply '{"is_error":false,"result":"ok"}'
-	export STUB_AUTH='{"loggedIn":true,"authMethod":"console"}'
+	stub_auth '{"loggedIn":true,"authMethod":"console"}'
 	run env AI_ASK_PAYG=true ANTHROPIC_API_KEY=sk-test bash -c "source '$LIB'; ai_ask 'x'"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$STUB_ENV")" = "key=sk-test token=none" ]
@@ -90,7 +91,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 
 @test "a Console (API billing) login is refused by default" {
 	stub_reply '{"is_error":false,"result":"ok"}'
-	export STUB_AUTH='{"loggedIn":true,"authMethod":"console"}'
+	stub_auth '{"loggedIn":true,"authMethod":"console"}'
 	run ask "ai_ask 'x'"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"claude auth login --claudeai"* ]]
@@ -99,7 +100,7 @@ ask() { bash -c "source '$LIB'; $*"; }
 
 @test "logged out with no terminal fails and says how to log in, without calling the model" {
 	stub_reply '{"is_error":false,"result":"ok"}'
-	export STUB_AUTH='{"loggedIn":false}'
+	stub_auth '{"loggedIn":false}'
 	run ask "ai_ask 'x'"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"claude auth login --claudeai"* ]]
